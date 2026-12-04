@@ -787,11 +787,18 @@ mod tests {
         assert_eq!(reply.rcode(), RCODE::NameError);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn recursion_not_found2() {
-        publish_domain().await;
+        const MISSING_NAME: &str = "missing.example.test";
+        let mut context = crate::app_context::AppContext::test();
+        context.config.general.forward =
+            crate::resolution::test_dns::local_dns_server(|name| (name != MISSING_NAME).then_some(Ipv4Addr::LOCALHOST))
+                .await;
+        let mut socket = DnsSocket::new(&context).await.unwrap();
+        let _stop = socket.start_receive_loop();
+
         let mut query = Packet::new_query(0);
-        let qname = Name::new("yolo.example.com").unwrap();
+        let qname = Name::new(MISSING_NAME).unwrap();
         let qtype = pkarr::dns::QTYPE::TYPE(pkarr::dns::TYPE::A);
         let qclass = pkarr::dns::QCLASS::CLASS(pkarr::dns::CLASS::IN);
         let question = Question::new(qname, qtype, qclass, false);
@@ -799,7 +806,7 @@ mod tests {
         query.set_flags(PacketFlag::RECURSION_DESIRED);
         let raw_query = query.build_bytes_vec_compressed().unwrap();
 
-        let raw_reply = resolve_query_recursively(raw_query).await;
+        let raw_reply = socket.query_me_recursively_raw(raw_query, None).await;
         let reply = Packet::parse(&raw_reply).unwrap();
         assert_eq!(reply.rcode(), RCODE::NameError);
     }
