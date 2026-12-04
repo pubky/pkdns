@@ -53,8 +53,8 @@ async fn resolve_question<'a>(pkarr_packet: &Packet<'a>, question: &Question<'a>
                 let name = &val.0;
                 let matches_a = direct_matches(pkarr_packet, name, &QTYPE::TYPE(TYPE::A));
                 let matches_aaaa = direct_matches(pkarr_packet, name, &QTYPE::TYPE(TYPE::AAAA));
-                let merged_matches: Vec<_> = matches_a.into_iter().chain(matches_aaaa.into_iter()).collect();
-                reply.additional_records.extend(merged_matches);
+                reply.additional_records.extend(matches_a);
+                reply.additional_records.extend(matches_aaaa);
             };
         }
     };

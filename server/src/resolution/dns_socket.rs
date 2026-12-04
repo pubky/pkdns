@@ -409,22 +409,19 @@ impl DnsSocket {
         // Only try the DHT first if no target_dns is manually specified.
         if target_dns.is_none() {
             tracing::trace!("Trying to resolve the query with the custom handler.");
-            let result = self.pkarr_resolver.resolve(query, from).await;
-            if result.is_ok() {
-                tracing::trace!("Custom handler resolved the query.");
-                // All good. Handler handled the query
-                return result.unwrap();
-            }
-
-            match result.unwrap_err() {
-                CustomHandlerError::Unhandled => {
+            match self.pkarr_resolver.resolve(query, from).await {
+                Ok(reply) => {
+                    tracing::trace!("Custom handler resolved the query.");
+                    return reply;
+                }
+                Err(CustomHandlerError::Unhandled) => {
                     tracing::trace!("Custom handler rejected the query. {query}");
                 }
-                CustomHandlerError::Failed(err) => {
+                Err(CustomHandlerError::Failed(err)) => {
                     tracing::error!("Internal error {query}: {}", err);
                     return query.packet.create_server_fail_reply();
                 }
-                CustomHandlerError::RateLimited(ip) => {
+                Err(CustomHandlerError::RateLimited(ip)) => {
                     tracing::error!("IP is rate limited {query}: {}", ip);
                     return query.packet.create_refused_reply();
                 }
