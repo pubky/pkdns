@@ -31,7 +31,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: pubky/ci-workflows/.github/actions/docker/build_and_push@5faaf004d36bb93a204b58cf7190ffe7fbcce16f # v1.0.2
+      - uses: pubky/ci-workflows/.github/actions/docker/build_and_push@main
         with:
           registry: registry-1.docker.io/synonymsoft
           image: pkdns
