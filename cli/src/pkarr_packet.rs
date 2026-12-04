@@ -23,7 +23,7 @@ impl PkarrPacket {
         Self { data }
     }
 
-    pub fn parsed(&self) -> Packet {
+    pub fn parsed(&self) -> Packet<'_> {
         Packet::parse(&self.data).unwrap()
     }
 
@@ -91,7 +91,7 @@ impl PkarrRecord {
         }
     }
 
-    pub fn get_resource_record(&self) -> ResourceRecord {
+    pub fn get_resource_record(&self) -> ResourceRecord<'_> {
         let packet = Packet::parse(&self.data).unwrap();
         packet.answers[0].clone()
     }

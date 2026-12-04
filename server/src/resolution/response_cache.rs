@@ -34,7 +34,7 @@ impl CacheItem {
         Ok(format!("{}:{:?}:{:?}", question.qname, question.qclass, question.qtype))
     }
 
-    fn response_packet(&self) -> Packet {
+    fn response_packet(&self) -> Packet<'_> {
         Packet::parse(&self.response).unwrap()
     }
 

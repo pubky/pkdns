@@ -45,7 +45,7 @@ impl ParsedQuery {
         Ok(())
     }
 
-    pub fn question(&self) -> &Question {
+    pub fn question(&self) -> &Question<'_> {
         self.packet.parsed().questions.first().unwrap()
     }
 

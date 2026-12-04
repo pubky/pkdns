@@ -24,7 +24,7 @@ impl Inner {
     }
 
     /// Parsed DNS packet
-    pub fn packet(&self) -> &Packet {
+    pub fn packet(&self) -> &Packet<'_> {
         self.borrow_dependent()
     }
 
@@ -65,7 +65,7 @@ impl ParsedPacket {
     }
 
     /// Parsed DNS packet
-    pub fn parsed(&self) -> &Packet {
+    pub fn parsed(&self) -> &Packet<'_> {
         self.inner.packet()
     }
 
