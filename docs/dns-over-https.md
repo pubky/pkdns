@@ -25,8 +25,9 @@ browser without changing your system dns.
 For the tests below, check that `dig -h` lists `+http-plain` and `+https`.
 
 1. Open `~/.pkdns/config.toml`, or `config.toml` in the directory you passed to
-   `--pkdns-dir`. In a generated config, uncomment both lines shown below. If
-   `[general]` is already active, set the value in that section.
+   `--pkdns-dir`. In a generated config, uncomment both `[general]` and
+   `dns_over_http_socket`. If `[general]` is already active, set the value in
+   that section.
 
    ```toml
    [general]
@@ -66,5 +67,25 @@ For the tests below, check that `dig -h` lists `+http-plain` and `+https`.
 
 4. Test public-key domain resolution in the browser by opening
    <http://7fmjpcuuzf54hw18bsgi3zihzyh4awseeuq5tmojefaezjbd64cy/>.
+
+## Run Alongside a Resolver on Port 53
+
+If your system resolver already listens on UDP port 53, leave it running
+and set pkdns to a different port. For local testing, set these keys in
+the same `[general]` section:
+
+```toml
+socket = "127.0.0.1:5300"
+dns_over_http_socket = "127.0.0.1:3000"
+```
+
+Restart pkdns and test the UDP listener without changing your system DNS:
+
+```sh
+dig @127.0.0.1 -p 5300 example.com
+```
+
+The DoH listener still uses port 3000. For browser access, use the reverse
+proxy's HTTPS URL with `/dns-query` as shown above.
 
 [nginx-https]: https://www.digitalocean.com/community/tutorials/how-to-secure-nginx-with-let-s-encrypt-on-ubuntu-22-04
