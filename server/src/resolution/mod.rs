@@ -12,6 +12,8 @@ mod pkd;
 mod query_id_manager;
 mod rate_limiter;
 mod response_cache;
+#[cfg(test)]
+pub(crate) mod test_dns;
 
 mod dns_packets;
 

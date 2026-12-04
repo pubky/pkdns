@@ -124,29 +124,46 @@ impl MainlineBootstrapResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::resolution::test_dns::local_dns_server;
+    use std::net::Ipv4Addr;
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn query_domain() {
-        let google_dns: SocketAddr = "8.8.8.8:53".parse().expect("valid addr");
-        let resolver = MainlineBootstrapResolver::new(google_dns).unwrap();
-        let res = resolver.lookup_domain("example.com").unwrap().expect("Valid ip");
+        let dns = local_dns_server(|_| Some(Ipv4Addr::LOCALHOST)).await;
+        let resolver = MainlineBootstrapResolver::new(dns).unwrap();
+        assert_eq!(
+            resolver.lookup_domain("example.com").unwrap(),
+            Some(Ipv4Addr::LOCALHOST.into())
+        );
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn query_bootstrap_node() {
-        let google_dns: SocketAddr = "8.8.8.8:53".parse().expect("valid addr");
+        let dns = local_dns_server(|_| Some(Ipv4Addr::LOCALHOST)).await;
         let node = DomainPortAddr::new("example.com", 6881);
-        let resolver = MainlineBootstrapResolver::new(google_dns).unwrap();
-        let res = resolver.lookup(&node).expect("Valid ip address resolved").unwrap();
-        assert_eq!(res.port(), 6881);
+        let resolver = MainlineBootstrapResolver::new(dns).unwrap();
+        assert_eq!(
+            resolver.lookup(&node).unwrap(),
+            Some((Ipv4Addr::LOCALHOST, 6881).into())
+        );
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn query_bootstrap_nodes() {
-        let google_dns: SocketAddr = "8.8.8.8:53".parse().expect("valid addr");
-        let resolver = MainlineBootstrapResolver::new(google_dns).unwrap();
-        let addrs = resolver.get_bootstrap_nodes().unwrap();
-        assert_eq!(addrs.len(), 4);
-        assert_eq!(addrs.first().unwrap().to_string(), "67.215.246.10:6881");
+        let dns = local_dns_server(|name| {
+            let host = match name {
+                "router.bittorrent.com" => 1,
+                "dht.transmissionbt.com" => 2,
+                "dht.libtorrent.org" => 3,
+                "router.utorrent.com" => 4,
+                _ => return None,
+            };
+            Some(Ipv4Addr::new(192, 0, 2, host))
+        })
+        .await;
+        let resolver = MainlineBootstrapResolver::new(dns).unwrap();
+        let expected = ["192.0.2.1:6881", "192.0.2.2:6881", "192.0.2.3:25401", "192.0.2.4:6881"]
+            .map(|addr| addr.parse::<SocketAddr>().unwrap());
+        assert_eq!(resolver.get_bootstrap_nodes().unwrap(), expected);
     }
 }

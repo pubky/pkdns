@@ -198,22 +198,39 @@ pub async fn run_doh_server(addr: SocketAddr, dns_socket: DnsSocket) -> Result<S
 
 #[cfg(test)]
 mod tests {
-    use std::net::SocketAddr;
+    use std::net::{Ipv4Addr, SocketAddr};
 
+    use crate::resolution::test_dns::local_dns_server;
     use crate::{app_context::AppContext, dns_over_https::server::create_app, resolution::DnsSocket};
     use axum_test::TestServer;
-    use pkarr::dns::{Name, Packet, PacketFlag, Question};
+    use pkarr::dns::{rdata::RData, Name, Packet, PacketFlag, Question, RCODE};
+    use tokio::sync::oneshot;
     use tracing_test::traced_test;
 
-    #[traced_test]
-    #[tokio::test]
-    async fn query_doh_wireformat_get() {
-        // RFC8484 example https://datatracker.ietf.org/doc/html/rfc8484#section-4.1
-        let context = AppContext::test();
+    const GET_NAME: &str = "a.62characterlabel-makes-base64url-distinct-from-standard-base64.example.com";
+    const POST_ADDRESSES: [Ipv4Addr; 2] = [Ipv4Addr::new(192, 0, 2, 1), Ipv4Addr::new(192, 0, 2, 2)];
+
+    async fn local_doh_server() -> (TestServer, oneshot::Sender<()>) {
+        let mut context = AppContext::test();
+        context.config.general.forward = local_dns_server(|name| match name {
+            GET_NAME => vec![],
+            "example.com" => POST_ADDRESSES.to_vec(),
+            _ => vec![Ipv4Addr::LOCALHOST],
+        })
+        .await;
+
         let socket = DnsSocket::new(&context).await.unwrap();
-        let join_handle = socket.start_receive_loop();
+        let stop = socket.start_receive_loop();
         let app = create_app(socket);
         let server = TestServer::new(app.into_make_service_with_connect_info::<SocketAddr>()).unwrap();
+        (server, stop)
+    }
+
+    #[traced_test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn query_doh_wireformat_get() {
+        let (server, _stop) = local_doh_server().await;
+        // RFC8484 example https://datatracker.ietf.org/doc/html/rfc8484#section-4.1
         let base64 = "AAABAAABAAAAAAAAAWE-NjJjaGFyYWN0ZXJsYWJlbC1tYWtlcy1iYXNlNjR1cmwtZGlzdGluY3QtZnJvbS1zdGFuZGFyZC1iYXNlNjQHZXhhbXBsZQNjb20AAAEAAQ";
         let response = server
             .get("/dns-query")
@@ -226,31 +243,20 @@ mod tests {
             response.maybe_header("content-type").expect("content-type available"),
             "application/dns-message"
         );
-        assert_eq!(
-            response
-                .maybe_header("content-length")
-                .expect("content-length available"),
-            "94"
-        );
-
+        let content_length = response.header("content-length");
         let reply_bytes = response.into_bytes();
+        assert_eq!(content_length, reply_bytes.len().to_string());
         let packet = Packet::parse(&reply_bytes).expect("Should be valid packet");
-        // dbg!(&packet);
-        assert_eq!(packet.answers.len(), 0);
-        assert_eq!(packet.name_servers.len(), 0);
-        assert_eq!(packet.additional_records.len(), 0);
         assert!(packet.has_flags(PacketFlag::RESPONSE));
-        join_handle.send(()).unwrap();
+        assert_eq!(packet.questions[0].qname, Name::new(GET_NAME).unwrap());
+        assert_eq!(packet.rcode(), RCODE::NameError);
+        assert!(packet.answers.is_empty());
     }
 
     #[traced_test]
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn query_doh_wireformat_post() {
-        let context = AppContext::test();
-        let socket = DnsSocket::new(&context).await.unwrap();
-        let join_handle = socket.start_receive_loop();
-        let app = create_app(socket);
-        let server = TestServer::new(app.into_make_service_with_connect_info::<SocketAddr>()).unwrap();
+        let (server, _stop) = local_doh_server().await;
 
         let mut query = Packet::new_query(50);
         let question = Question::new(
@@ -279,18 +285,16 @@ mod tests {
         let reply_bytes = response.into_bytes();
         assert_eq!(content_length_header, format!("{}", reply_bytes.len()));
         let packet = Packet::parse(&reply_bytes).expect("Should be valid packet");
-        assert!(packet.answers.len() > 1);
-        join_handle.send(()).unwrap();
+        assert_eq!(packet.answers.len(), POST_ADDRESSES.len());
+        for ip in POST_ADDRESSES {
+            assert!(packet.answers.iter().any(|answer| answer.rdata == RData::A(ip.into())));
+        }
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
     async fn wrong_content_type() {
+        let (server, _stop) = local_doh_server().await;
         // RFC8484 example https://datatracker.ietf.org/doc/html/rfc8484#section-4.1
-        let context = AppContext::test();
-        let socket = DnsSocket::new(&context).await.unwrap();
-        socket.start_receive_loop();
-        let app = create_app(socket);
-        let server = TestServer::new(app.into_make_service_with_connect_info::<SocketAddr>()).unwrap();
         let base64 = "AAABAAABAAAAAAAAAWE-NjJjaGFyYWN0ZXJsYWJlbC1tYWtlcy1iYXNlNjR1cmwtZGlzdGluY3QtZnJvbS1zdGFuZGFyZC1iYXNlNjQHZXhhbXBsZQNjb20AAAEAAQ";
         let response = server
             .get("/dns-query")
