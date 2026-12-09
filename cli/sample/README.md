@@ -26,4 +26,4 @@ Announce every 60min. Stop with Ctrl-C...
 ## Verify the Public Key Domain
 
 - Lookup the domain on pkdns.net: https://pkdns.net/?id=8qhdp5s8jjmxmqam3bpg9kzeg7x8teztuwrfgxw5ikn9z5bt15uy
-- Lookup the domain with nslookup: `nslookup 8qhdp5s8jjmxmqam3bpg9kzeg7x8teztuwrfgxw5ikn9z5bt15uy 34.65.109.99`. 34.65.109.99 is the IP of our hosted pkdns server.
+- Lookup the domain with nslookup: `nslookup 8um71us3fyw6h8wbcxb5ar3rwusy1a6u49956ikzojg3gcwd1dty 34.158.27.126`. 34.158.27.126 is the IP of our hosted pkdns server.

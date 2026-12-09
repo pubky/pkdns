@@ -1,6 +1,6 @@
 # A list of free to use pkdns servers.
 
-34.65.109.99
+34.158.27.126
 
 
 # DNS-over-HTTPS
