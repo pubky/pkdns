@@ -1,11 +1,9 @@
-# Separate routing and TLS delegation
+# TLSA pinning and deployment options
 
-This alternative uses explicit TLSA pins for server authorization.
-
-This proposal separates routing from TLS authorization. HTTPS records select
-where to connect; TLSA records explicitly authorize the service's TLS key or
-certificate.
-Changing a route does not grant permission to replace that TLS authorization.
+The [main proposal](./05-routing-and-tls-delegation.md) uses HTTPS for routing
+and TLSA `3 1 1` for server key pins. These notes explore deployment examples
+and possible extensions, including other pin types and certificate names
+published through TXT records.
 
 The service can be `identity`, `app.identity`, or `_pubky.identity`.
 Delegation covers the exact service name, not all its subnames. Login,
@@ -400,6 +398,31 @@ validation and the SPKI pin. Old native clients work only while the endpoint
 still presents the signing key they expect. Legacy domain access remains
 WebPKI and does not enforce the Pubky delegation policy.
 
+### Inspecting TLSA records and testing pins
+
+With a resolver that serves TLSA records, query the original service name
+and port. For example, if pkdns runs locally and `$service` holds the name
+without a trailing dot, inspect the CNAME chain and TLSA answer with
+
+```sh
+dig @127.0.0.1 "_443._tcp.${service}." TLSA +noall +answer
+```
+
+For diagnostics, [dig] and [kdig] accept `+cdflag` and [drill] accepts
+`-o CD` to ask the resolver to skip DNSSEC validation. GnuTLS [danetool]
+can check a server against TLSA records with `--check` and `--insecure`.
+These checks alone cannot authenticate the DNS answer. Standard [DANE]
+requires DNSSEC. Native Pubky clients must verify the signed Pkarr chain.
+
+Once the client has verified a `3 1 1` record, two tools can test the pin.
+
+- [OpenSSL] `s_client` accepts the service name via `-dane_tlsa_domain` and
+  the TLSA data via `-dane_tlsa_rrdata "3 1 1 $hex_digest"`. It checks the
+  hostname by default.
+- [curl] accepts `--pinnedpubkey "sha256//$base64_digest"` alongside its
+  usual certificate checks. Base64-encode the raw bytes of the same
+  SHA-256 digest of the server's SPKI.
+
 ### Browser clients
 
 `fetch()` exposes no custom TLS verifier or peer SPKI
@@ -471,3 +494,10 @@ Possible paths need evaluation:
   https://www.w3.org/TR/webtransport/#webtransportoptions-dictionary
 [native-messaging]:
   https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging
+[dig]: https://bind9.readthedocs.io/en/latest/manpages.html#dig
+[kdig]: https://www.knot-dns.cz/docs/3.4/html/man_kdig.html
+[drill]: https://manpages.debian.org/testing/ldnsutils/drill.1.en.html
+[danetool]: https://www.gnutls.org/manual/html_node/danetool-Invocation.html
+[DANE]: https://www.rfc-editor.org/rfc/rfc6698.html#section-4.1
+[OpenSSL]: https://docs.openssl.org/3.5/man1/openssl-s_client/
+[curl]: https://curl.se/docs/manpage.html#--pinnedpubkey
