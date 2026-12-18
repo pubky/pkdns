@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TLS certificates for Pubky homeservers</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      color-scheme: dark;
+      --ink: #f7f8f2;
+      --muted: #c2d7db;
+      --line: #57747c;
+      --paper: #102a32;
+      --inset: #091c23;
+      --alice: #b6c8ff;
+      --hs: #80f3c4;
+      --op: #ffda81;
+      --op2: #f5aaff;
+      --tls: #ffb18f;
+      --mono: "DejaVu Sans Mono", monospace;
+    }
+    body {
+      margin: 0;
+      background: #0c1920;
+      color: var(--ink);
+      font-family: "DejaVu Sans", Arial, sans-serif;
+    }
+    html { scroll-snap-type: y mandatory }
+    section {
+      scroll-snap-align: start;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+    }
+    article {
+      width: min(100%, 177.77778dvh);
+      background: var(--paper);
+      container-type: inline-size;
+    }
+    .slide {
+      padding: 3.4cqw 5cqw;
+      min-height: 56.25cqw;
+      display: grid;
+      align-content: space-between;
+      gap: 1.6cqw;
+    }
+    header, footer, .label, .signature { display: flex; align-items: center }
+    header, .label {
+      text-transform: uppercase;
+      letter-spacing: .075em;
+      font: bold 1.32cqw/1.3 var(--mono);
+    }
+    header { color: var(--hs); justify-content: space-between }
+    header nav { color: var(--muted) }
+    h1, p, ol { margin: 0 }
+    h1:focus { outline: none }
+    h1 { font-size: 3.95cqw; line-height: 1.15; letter-spacing: -.045em }
+    .intro p { color: var(--muted); font-size: 1.85cqw; margin-top: 1cqw }
+    #title .slide { grid-template-rows: auto 1fr }
+    .cover {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      align-items: center;
+      gap: 2cqw;
+    }
+    .cover h1 { font-size: 5.35cqw; line-height: 1.1 }
+    .cover p {
+      margin-top: 2.2cqw;
+      max-width: 46cqw;
+      text-wrap: balance;
+      color: var(--muted);
+      font-size: 2.1cqw;
+      line-height: 1.42;
+    }
+    .cover svg { width: 100%; aspect-ratio: 1 }
+    .alice { color: var(--alice) }
+    .hs { color: var(--hs) }
+    .op { color: var(--op) }
+    .op2 { color: var(--op2) }
+    .tls { color: var(--tls) }
+    code { font-family: var(--mono); font-weight: bold }
+    svg {
+      display: block;
+      flex-shrink: 0;
+      aspect-ratio: 1;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .symbols { position: absolute; width: 0; height: 0 }
+    .flow {
+      list-style: none;
+      padding: 0;
+      display: grid;
+      grid-template-columns: 26.5fr 30fr 23.5fr;
+      gap: 5cqw;
+    }
+    li { min-width: 0; position: relative }
+    li:first-child { --accent: var(--alice) }
+    li:nth-child(2) { --accent: var(--hs) }
+    li:last-child { --accent: var(--tls) }
+    .document {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 15.1cqw;
+      padding: 1.35cqw 1.4cqw 1.15cqw;
+      border: .13cqw solid var(--accent);
+      border-radius: .65cqw;
+      background: var(--inset);
+      position: relative;
+    }
+    .packet {
+      box-shadow: .36cqw -.36cqw var(--paper),
+                  .44cqw -.44cqw var(--accent);
+    }
+    .label { color: var(--accent); gap: .75cqw }
+    .label svg { width: 1.85cqw }
+    .records {
+      font-size: 1.42cqw;
+      line-height: 1.48;
+      font-weight: normal;
+      align-self: center;
+      white-space: pre-wrap;
+    }
+    .records b { font-weight: bold }
+    .signature {
+      gap: .65cqw;
+      border-top: 1px dashed var(--line);
+      padding-top: .93cqw;
+      font-size: 1.4cqw;
+    }
+    .signature svg { width: 1.75cqw }
+    .signature strong { font-family: var(--mono) }
+    .certificate {
+      background: #211f21;
+      outline: 1px solid #895f50;
+      outline-offset: -.48cqw;
+    }
+    .subject {
+      display: flex;
+      align-items: center;
+      gap: 1cqw;
+      font-size: 1.57cqw;
+      line-height: 1.3;
+    }
+    .subject svg { width: 3cqw; aspect-ratio: 4 / 5 }
+    .arrow {
+      aspect-ratio: 2;
+      position: absolute;
+      width: 3.15cqw;
+      top: 6.7cqw;
+      left: calc(100% + 1.13cqw);
+      color: var(--muted);
+    }
+    li p { margin-top: 1.7cqw; font-size: 1.73cqw; line-height: 1.4 }
+    footer {
+      border-top: 1px solid var(--line);
+      padding-top: 1.55cqw;
+      gap: 1cqw;
+      font-size: 1.63cqw;
+      line-height: 1.4;
+    }
+    footer svg { width: 2.15cqw; color: var(--hs) }
+    .raw .subject svg { width: 3.8cqw; aspect-ratio: 1 }
+    .raw .subject code { font-size: 2.4cqw }
+    .problems { margin: 0 }
+    .problems div {
+      display: grid;
+      grid-template-columns: 31% 1fr;
+      align-items: baseline;
+      border-top: 1px solid var(--line);
+      padding: 1.65cqw 0;
+      font-size: 1.85cqw;
+      line-height: 1.4;
+    }
+    dt { color: var(--tls); font-weight: bold }
+    dd { margin: 0 }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 1.8cqw;
+      line-height: 1.4;
+      text-align: left;
+    }
+    th, td { padding: .85em 0; border-bottom: 1px solid var(--line) }
+    tbody th { color: var(--muted); font-weight: normal }
+    th:first-child { width: 42% }
+    #implementation th, #implementation td { padding-block: .6em }
+    #operational { --issuer: var(--op) }
+    #operational.recovered { --issuer: var(--op2) }
+    [data-issuer], .issuer-icon { color: var(--issuer) }
+    /* Reserve the third character after any trailing dot in the short name. */
+    .issuer-name { display: inline-block; width: 4ch; white-space: nowrap }
+    .outcomes [data-issuer], .signature [data-issuer] {
+      display: inline-block;
+      width: 3ch;
+    }
+    .label [data-issuer] { display: inline-block; width: calc(3ch + .225em) }
+    /* Both messages size the same grid cell, even when they wrap differently. */
+    .switch-copy { display: grid }
+    .switch-copy > span { grid-area: 1 / 1 }
+    .switch-copy > [hidden] { display: block; visibility: hidden }
+    .delegated .issuer-packet { --accent: var(--issuer) }
+    .recovered .issuer-packet { background: #351e40 }
+    .outcomes { margin: 0; display: grid; gap: 1cqw }
+    .outcomes div {
+      display: grid;
+      grid-template-columns: 19% 1fr;
+      font-size: 1.6cqw;
+      line-height: 1.4;
+    }
+    .outcomes dt { color: var(--op) }
+    #operational footer { justify-content: space-between }
+    #recovery {
+      flex: none;
+      font: bold 1.35cqw/1.4 var(--mono);
+      padding: .6em 1em;
+      color: var(--op);
+      border: 1px solid currentColor;
+      border-radius: .4em;
+      background: var(--inset);
+      cursor: pointer;
+    }
+    #recovery:hover, #recovery:focus-visible { color: var(--ink) }
+    @media (width > 900px) and (aspect-ratio > 6/5) {
+      .delegated {
+        grid-template-columns: 22fr 18fr 24fr 16.4fr;
+        gap: 3.2cqw;
+      }
+      .delegated .document { padding-inline: 1cqw }
+      .delegated .records { font-size: 1.28cqw }
+      .delegated .label { font-size: 1.22cqw }
+      .delegated .arrow { left: calc(100% + .81cqw); width: 1.95cqw }
+      .delegated .subject { font-size: 1.48cqw }
+    }
+    nav { display: flex; align-items: center; gap: .6cqw }
+    nav a {
+      display: grid;
+      place-items: center;
+      color: var(--hs);
+      min-width: 2.6rem;
+      min-height: 2.6rem;
+      border-radius: .3rem;
+    }
+    nav a:hover, nav a:focus-visible { background: var(--inset) }
+    nav a:focus-visible { outline: 2px solid currentColor }
+    nav svg { width: max(1.7rem, 2.3cqw); aspect-ratio: 2 }
+    nav a[rel="prev"] svg { transform: rotate(180deg) }
+    @media (max-width: 900px), (max-aspect-ratio: 6/5) {
+      html { scroll-snap-type: none }
+      article { width: 100% }
+      section + section { border-top: .5rem solid #0c1920 }
+      .raw .subject svg { width: 2.7rem }
+      .raw .subject code { font-size: 1.6rem }
+      .problems div { display: block; padding: 1.3rem 0; font-size: 1.1rem }
+      .outcomes { gap: 1.25rem }
+      .outcomes div { display: block; font-size: 1.1rem }
+      #operational footer { flex-wrap: wrap }
+      #recovery { font-size: 1rem }
+      dt { margin-bottom: .45rem; font-size: 1.3rem }
+      .slide { padding: 2rem 6%; gap: 2rem }
+      header { flex-wrap: wrap; gap: .6rem; font-size: .88rem }
+      h1 { font-size: clamp(2rem, 6vw, 3rem) }
+      .intro p { font-size: 1.15rem; line-height: 1.5; margin-top: .75rem }
+      #title .slide { min-height: 100dvh }
+      .cover { grid-template-columns: 1fr; gap: 1.5rem }
+      .cover h1 { font-size: clamp(2rem, 8.5vw, 3.8rem) }
+      .cover p { font-size: 1.2rem; max-width: 32em; margin-top: 1.25rem }
+      .cover svg { width: min(60vw, 14rem); justify-self: center }
+      .flow { grid-template-columns: 1fr; gap: 4.5rem }
+      .document { height: auto; padding: 1rem; border-width: 2px; border-radius: .5rem }
+      .packet { box-shadow: 4px -4px var(--paper), 5px -5px var(--accent) }
+      .label { font-size: 1rem; gap: .6rem }
+      .label svg, .signature svg, footer svg { width: 1.5rem }
+      .records, .subject { margin: 1.35rem 0 }
+      .records { font-size: clamp(.9rem, 3.55vw, 1.2rem); overflow-wrap: anywhere }
+      .signature, footer { font-size: 1rem; gap: .65rem; padding-top: .8rem }
+      .certificate { outline-offset: -6px }
+      .subject { gap: .9rem; font-size: 1.15rem }
+      .subject svg { width: 2.3rem }
+      .arrow {
+        top: calc(100% + 1.65rem);
+        left: calc(50% - 1.2rem);
+        width: 2.4rem;
+        transform: rotate(90deg);
+      }
+      li p { margin-top: 1.15rem; font-size: 1.15rem }
+      table { font-size: 1rem }
+      th, td { padding-right: .25em; overflow-wrap: anywhere }
+      th:first-child { width: 41% }
+      th:nth-child(2) { width: 25% }
+    }
+  </style>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="sheet" viewBox="0 0 24 24">
+        <path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"/>
+      </symbol>
+      <symbol id="key" viewBox="0 0 24 24">
+        <circle cx="7" cy="12" r="5"/>
+        <path d="M12 12h10m-2 0v4m-4-4v3"/>
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 40 20">
+        <path d="M2 10h35 M29 2l8 8-8 8"/>
+      </symbol>
+      <symbol id="seal" viewBox="0 0 32 40">
+        <path d="M9 24 5 38l11-6 11 6-4-14"/>
+        <circle cx="16" cy="15" r="13"/>
+        <path d="m10 15 4 4 8-9"/>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="12" rx="2"/>
+        <path d="M7 10V7a5 5 0 0 1 10 0v3 M12 15v2"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main>
+  <section id="title" aria-labelledby="deck-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Design review</span>
+          <nav aria-label="Slide navigation">
+            <span>01 / 08 · Proposal</span>
+            <a rel="next" href="#today" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="cover">
+          <div>
+            <h1 tabindex="-1" id="deck-title">TLS certificates for
+              <span class="hs">Pubky homeservers</span></h1>
+            <p>How can we keep the root key off the live server
+              and offline during TLS key rotation?</p>
+          </div>
+          <svg viewBox="0 0 320 320" aria-hidden="true">
+            <g class="hs" transform="rotate(-9 115 131)">
+              <rect x="34" y="27" width="172" height="210" rx="10"
+                    fill="var(--paper)"/>
+              <rect x="26" y="35" width="172" height="210" rx="10"
+                    fill="var(--inset)"/>
+              <use href="#key" x="46" y="45" width="52" height="52"/>
+              <path d="M47 111h125 M47 128h84 M47 145h110"
+                    stroke-width="5" opacity=".65"/>
+              <path d="M47 185h125" stroke-dasharray="4 5"/>
+              <path d="m47 219 27-19-9 20 24-12-2 8 20-5"/>
+            </g>
+            <g class="tls" transform="rotate(8 204 194)">
+              <rect x="119" y="91" width="171" height="204" rx="9" fill="#211f21"/>
+              <rect x="127" y="99" width="155" height="188" rx="5" opacity=".55"/>
+              <use href="#seal" x="171" y="120" width="67" height="84"/>
+              <path d="M155 229h99 M170 248h69" stroke-width="5" opacity=".8"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </article>
+  </section>
+  <section id="today" aria-labelledby="today-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#title" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>02 / 08 · Today</span>
+            <a rel="next" href="#problems" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="today-title">How a client finds Alice’s homeserver</h1>
+          <p>A Pkarr packet is a signed set of DNS records.</p>
+        </div>
+
+        <ol class="flow" role="list" aria-label="From Alice’s identity to the TLS server">
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                Alice’s Pkarr packet
+              </div>
+              <code class="records">_pubky.<b class="alice">K1</b>. IN HTTPS 0 <b class="hs">HS</b>.</code>
+              <div class="signature">
+                <svg class="alice" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="alice">K1</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+            <p>Alice uses <code class="alice">K1</code> to choose
+              <code class="hs">HS</code> as her homeserver.</p>
+          </li>
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                Homeserver’s Pkarr packet
+              </div>
+              <code class="records"><b class="hs">HS</b>. IN HTTPS 1 . port=443
+<b class="hs">HS</b>. IN A 203.0.113.10</code>
+              <div class="signature">
+                <svg class="hs" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="hs">HS</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+            <p><code class="hs">HS</code> tells the client which
+              address and port to use.</p>
+          </li>
+          <li>
+            <div class="document raw">
+              <div class="label">TLS handshake</div>
+              <div class="subject hs">
+                <svg aria-hidden="true"><use href="#key"/></svg>
+                <code>HS</code>
+              </div>
+              <div class="signature">Raw public key</div>
+            </div>
+            <p>The server proves it holds the
+              <code class="hs">HS</code> private key.</p>
+          </li>
+        </ol>
+
+        <footer>
+          <svg aria-hidden="true"><use href="#key"/></svg>
+          <span>One root key, <code class="hs">HS</code>, signs records and
+            authenticates the server.</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="problems" aria-labelledby="problems-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#today" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>03 / 08 · Problems</span>
+            <a rel="next" href="#certificates" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="problems-title">The cost of sharing the root key</h1>
+        </div>
+        <dl class="problems">
+          <div>
+            <dt>Deployment</dt>
+            <dd>Every TLS server needs access to <code class="hs">HS</code>.</dd>
+          </div>
+          <div>
+            <dt>Key theft</dt>
+            <dd>A thief can impersonate the server and redirect users.</dd>
+          </div>
+          <div>
+            <dt>Recovery</dt>
+            <dd>Replacing <code class="hs">HS</code> requires Alice to sign a new packet.</dd>
+          </div>
+        </dl>
+        <footer>
+          <svg aria-hidden="true"><use href="#lock"/></svg>
+          <span>Can we keep <code class="hs">HS</code> off the TLS server?</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="certificates" aria-labelledby="certificates-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#problems" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>04 / 08 · Root key as issuer</span>
+            <a rel="next" href="#limits" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="certificates-title">Give the TLS server its own key</h1>
+          <p><code class="hs">HS</code> signs a short-lived certificate and stays off the TLS server.</p>
+        </div>
+
+        <ol class="flow" role="list" aria-label="From Alice’s identity to the TLS server">
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                Alice’s Pkarr packet
+              </div>
+              <code class="records">_pubky.<b class="alice">K1</b>. IN HTTPS 0 <b class="hs">HS</b>.</code>
+              <div class="signature">
+                <svg class="alice" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="alice">K1</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+            <p>Alice’s packet stays the same.</p>
+          </li>
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                Homeserver’s Pkarr packet
+              </div>
+              <code class="records"><b class="hs">HS</b>. IN HTTPS 1 . port=443
+               <b class="tls">key65281=cert</b>
+<b class="hs">HS</b>. IN A 203.0.113.10</code>
+              <div class="signature">
+                <svg class="hs" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="hs">HS</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+            <p>Updated native clients use <code class="tls">cert</code> to
+              require a certificate.</p>
+          </li>
+          <li>
+            <div class="document certificate">
+              <div class="label">TLS certificate</div>
+              <div class="subject">
+                <svg class="tls" aria-hidden="true"><use href="#seal"/></svg>
+                Server’s public key
+              </div>
+              <div class="signature">
+                <svg class="hs" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="hs">HS</strong>
+              </div>
+            </div>
+            <p>The client checks the <code class="hs">HS</code> signature
+              and the server’s proof of key possession.</p>
+          </li>
+        </ol>
+
+        <footer>
+          <svg aria-hidden="true"><use href="#lock"/></svg>
+          <span>Older clients still need raw keys. Upgrade them before
+            switching to certificates only.</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="limits" aria-labelledby="limits-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#certificates" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>05 / 08 · Limits</span>
+            <a rel="next" href="#operational" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="limits-title">When the root key signs certificates</h1>
+        </div>
+        <dl class="problems">
+          <div>
+            <dt>Routine rotation</dt>
+            <dd>Every new certificate requires the <code class="hs">HS</code> root key.</dd>
+          </div>
+          <div>
+            <dt>Revocation</dt>
+            <dd>You can’t revoke just one certificate. If the TLS private key
+              leaks, you must change the issuer or wait for the certificate to expire.</dd>
+          </div>
+        </dl>
+        <footer>
+          <svg aria-hidden="true"><use href="#lock"/></svg>
+          <span>Can we delegate certificate signing?</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="operational" aria-labelledby="operational-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#limits" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>06 / 08 · Operational key as issuer</span>
+            <a rel="next" href="#why-certificates" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="operational-title">Delegate to an operational key</h1>
+          <p><code class="hs">HS</code> delegates routing and certificate
+            signing to <span class="issuer-name"><code data-issuer>OP</code>.</span></p>
+        </div>
+
+        <ol class="flow delegated" role="list" aria-label="Delegation through an operational key">
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                Alice’s packet
+              </div>
+              <code class="records">_pubky.<b class="alice">K1</b>. IN HTTPS 0 <b class="hs">HS</b>.</code>
+              <div class="signature">
+                <svg class="alice" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="alice">K1</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+          </li>
+          <li>
+            <div class="document packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                HS packet
+              </div>
+              <code class="records"><b class="hs">HS</b>. IN HTTPS 0 <span class="issuer-name"><b data-issuer>OP</b>.</span></code>
+              <div class="signature">
+                <svg class="hs" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong class="hs">HS</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+          </li>
+          <li>
+            <div class="document packet issuer-packet">
+              <div class="label">
+                <svg aria-hidden="true"><use href="#sheet"/></svg>
+                <span><span data-issuer>OP</span> packet</span>
+              </div>
+              <code class="records"><span class="issuer-name"><b data-issuer>OP</b>.</span> IN HTTPS 1 . port=443
+            <b class="tls">key65281=cert</b>
+<span class="issuer-name"><b data-issuer>OP</b>.</span> IN A 203.0.113.10</code>
+              <div class="signature">
+                <svg class="issuer-icon" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong data-issuer>OP</strong>
+              </div>
+            </div>
+            <svg class="arrow" aria-hidden="true"><use href="#arrow"/></svg>
+          </li>
+          <li>
+            <div class="document certificate">
+              <div class="label">TLS certificate</div>
+              <div class="subject">
+                <svg class="tls" aria-hidden="true"><use href="#seal"/></svg>
+                <span class="switch-copy">
+                  <span>Server’s public key</span>
+                  <span hidden>New server public key</span>
+                </span>
+              </div>
+              <div class="signature">
+                <svg class="issuer-icon" aria-hidden="true"><use href="#key"/></svg>
+                Signed by <strong data-issuer>OP</strong>
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <dl class="outcomes">
+          <div>
+            <dt>Renewal</dt>
+            <dd><code data-issuer>OP</code> signs new certificates.
+              <code class="hs">HS</code> stays offline.</dd>
+          </div>
+          <div>
+            <dt>Recovery</dt>
+            <dd>Replace the server key. Use <code class="hs">HS</code> to
+              switch from <code class="op">OP</code> to <code class="op2">OP2</code>.</dd>
+          </div>
+        </dl>
+        <footer>
+          <span class="switch-copy" role="status">
+            <span>Cached or replayed packets can delay revocation.</span>
+            <span hidden>Once clients see <code class="op2">OP2</code>, they reject all
+              <code class="op">OP</code> certificates and drop old TLS sessions.</span>
+          </span>
+          <button type="button" id="recovery" hidden>Show recovery</button>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="why-certificates" aria-labelledby="why-certificates-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#operational" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>07 / 08 · Backup</span>
+            <a rel="next" href="#implementation" aria-label="Next slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="why-certificates-title">Why isn’t delegating to OP enough?</h1>
+          <p>What can an attacker do with a stolen TLS key?</p>
+        </div>
+        <table aria-label="What a stolen TLS key authorizes">
+          <thead>
+            <tr>
+              <th scope="col">Attacker can…</th>
+              <th scope="col" class="op">Raw OP key</th>
+              <th scope="col" class="tls">Separate TLS key</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Impersonate the server</th>
+              <td>While OP is trusted</td>
+              <td>While the certificate is valid</td>
+            </tr>
+            <tr>
+              <th scope="row">Redirect users via Pkarr</th>
+              <td>Yes</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <th scope="row">Issue new certificates</th>
+              <td>Yes</td>
+              <td>No</td>
+            </tr>
+          </tbody>
+        </table>
+        <footer>
+          <svg aria-hidden="true"><use href="#lock"/></svg>
+          <span>Both keep <code class="hs">HS</code> offline. A separate TLS key
+            also keeps <code class="op">OP</code> off the server.</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  <section id="implementation" aria-labelledby="implementation-title">
+    <article>
+      <div class="slide">
+        <header>
+          <span>Pubky / Homeserver TLS</span>
+          <nav aria-label="Slide navigation">
+            <a rel="prev" href="#why-certificates" aria-label="Previous slide">
+              <svg aria-hidden="true"><use href="#arrow"/></svg>
+            </a>
+            <span>08 / 08 · Backup</span>
+          </nav>
+        </header>
+        <div class="intro">
+          <h1 tabindex="-1" id="implementation-title">What works today?</h1>
+        </div>
+        <table aria-label="Implementation status for delegated homeserver TLS">
+          <thead>
+            <tr>
+              <th scope="col">Component</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Pkarr 9.0.0</th>
+              <td><strong class="hs">Tested</strong> · Follows HS to OP and verifies its raw key</td>
+            </tr>
+            <tr>
+              <th scope="row">SDK discovery</th>
+              <td><strong class="hs">Tested</strong> · Identifies HS from Alice’s packet</td>
+            </tr>
+            <tr>
+              <th scope="row">Nexus</th>
+              <td><strong class="op">Code review</strong> · Maps Alice to HS</td>
+            </tr>
+            <tr>
+              <th scope="row">Homeserver</th>
+              <td><strong class="tls">Needed</strong> · Separate identity, signing and TLS keys</td>
+            </tr>
+            <tr>
+              <th scope="row">Native client</th>
+              <td><strong class="tls">Needed</strong> · Verify certificates signed by HS or OP</td>
+            </tr>
+          </tbody>
+        </table>
+        <footer>
+          <svg aria-hidden="true"><use href="#lock"/></svg>
+          <span>Next, test whether rotating OP ends old TLS sessions while
+            Alice’s homeserver stays the same.</span>
+        </footer>
+      </div>
+    </article>
+  </section>
+  </main>
+  <script>
+    const recovery = document.getElementById("recovery");
+    recovery.hidden = false;
+    let replaced = false;
+    recovery.addEventListener("click", () => {
+      replaced = !replaced;
+      document.getElementById("operational").classList.toggle("recovered", replaced);
+      for (const issuer of document.querySelectorAll("[data-issuer]")) {
+        issuer.textContent = replaced ? "OP2" : "OP";
+      }
+      for (const copy of document.querySelectorAll(".switch-copy")) {
+        copy.firstElementChild.hidden = replaced;
+        copy.lastElementChild.hidden = !replaced;
+      }
+      recovery.textContent = replaced ? "Reset example" : "Show recovery";
+    });
+
+    const slides = [...document.querySelectorAll("main > section")];
+    document.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const current = slides.findIndex(slide =>
+        slide.getBoundingClientRect().bottom > window.innerHeight / 2);
+      const next = slides[current + (event.key === "ArrowRight" ? 1 : -1)];
+      if (next) {
+        event.preventDefault();
+        location.hash = next.id;
+        next.scrollIntoView();
+        next.querySelector("h1").focus({ preventScroll: true });
+      }
+    });
+  </script>
+</body>
+</html>
